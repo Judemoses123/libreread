@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "demo",
+    "slug": "demo",
+    "owner": "judemoses",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "demo",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.judemoses.demo",
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "package": "com.judemoses.demo",
+      "googleServicesFile": "./google-services.json"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "webClientId": "269255808196-a0gnfskbjkcvsfmsg1t15ke9jfgpu4gb.apps.googleusercontent.com",
+          "iosClientId": "269255808196-2jp1abm53ohp3809v4r6609quql4op2r.apps.googleusercontent.com",
+          "iosUrlScheme": "com.googleusercontent.apps.269255808196-2jp1abm53ohp3809v4r6609quql4op2r"
+        }
+      ],
+      "expo-font",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "e21497ed-a9ad-4873-80c5-6acfb9f3f452"
+      }
+    }
+  }
+}
