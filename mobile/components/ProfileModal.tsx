@@ -2,9 +2,9 @@ import { Modal, Pressable, StyleSheet, Text, View, Image } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 import { Ionicons } from "@expo/vector-icons";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
-import * as SecureStore from "expo-secure-store"; // 1. Import SecureStore
+import * as SecureStore from "expo-secure-store";
 import { authLogout } from "@/store/reducers/authSlice";
-import { setAuthToken } from "@/services/api"; // 2. Import your helper
+import { setAuthToken } from "@/services/api";
 
 const ProfileModal = ({ visible, onClose }) => {
     const dispatch = useDispatch();
@@ -12,13 +12,10 @@ const ProfileModal = ({ visible, onClose }) => {
 
     const handleLogout = async () => {
         try {
-            // Clear persistent storage
             await SecureStore.deleteItemAsync("accessToken");
 
-            // Clear Axios/API common headers
             setAuthToken(null);
 
-            // Google Sign-out logic
             const isSignedIn = await GoogleSignin?.isSignedIn();
             if (isSignedIn) {
                 await GoogleSignin.signOut();
@@ -26,7 +23,6 @@ const ProfileModal = ({ visible, onClose }) => {
         } catch (err) {
             console.warn("Signout cleanup failed", err);
         } finally {
-            // Reset Redux state and close modal
             dispatch(authLogout());
             onClose();
         }

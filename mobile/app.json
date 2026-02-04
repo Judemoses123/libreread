@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "demo",
-    "slug": "demo",
+    "name": "LibreRead",
+    "slug": "LibreRead",
     "owner": "judemoses",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,7 +10,7 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "bundleIdentifier": "com.judemoses.demo",
+      "bundleIdentifier": "com.judemoses.LibreRead",
       "supportsTablet": true
     },
     "android": {
@@ -18,7 +18,7 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.judemoses.demo",
+      "package": "com.judemoses.LibreRead",
       "googleServicesFile": "./google-services.json"
     },
     "web": {

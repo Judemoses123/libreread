@@ -1,4 +1,4 @@
-package com.judemoses.demo
+package com.judemoses.LibreRead
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build
