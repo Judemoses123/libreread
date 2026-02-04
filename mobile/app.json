@@ -40,13 +40,14 @@
       [
         "@react-native-google-signin/google-signin",
         {
-          "webClientId": "269255808196-a0gnfskbjkcvsfmsg1t15ke9jfgpu4gb.apps.googleusercontent.com",
+          "webClientId": "269255808196-1rlro6im8i940udtp0arrpile1j7eocv.apps.googleusercontent.com",
           "iosClientId": "269255808196-2jp1abm53ohp3809v4r6609quql4op2r.apps.googleusercontent.com",
           "iosUrlScheme": "com.googleusercontent.apps.269255808196-2jp1abm53ohp3809v4r6609quql4op2r"
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

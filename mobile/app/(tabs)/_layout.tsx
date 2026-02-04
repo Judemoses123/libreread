@@ -1,57 +1,97 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Platform } from 'react-native';
-
+import { Platform, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BlurView } from 'expo-blur';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { HapticTab } from '@/components/HapticTab';
-import { IconSymbol } from '@/components/ui/IconSymbol';
-import TabBarBackground from '@/components/ui/TabBarBackground';
-import { Colors } from '@/constants/Colors';
-import { useColorScheme } from '@/hooks/useColorScheme';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const insets = useSafeAreaInsets();
+
+  // On Android, we don't use absolute positioning so it pushes the content up naturally.
+  // On iOS, we use absolute for the BlurView effect.
+  const isAndroid = Platform.OS === 'android';
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
+        tabBarActiveTintColor: '#6C63FF',
+        tabBarInactiveTintColor: '#666',
         headerShown: false,
         tabBarButton: HapticTab,
-        tabBarBackground: TabBarBackground,
-        tabBarStyle: Platform.select({
-          ios: {
-            position: 'absolute',
-          },
-          default: {},
-        }),
+        tabBarShowLabel: true,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+          marginBottom: isAndroid ? 10 : 0, // Padding for Android text
+        },
+        tabBarStyle: {
+          // KEY FIX: Only absolute on iOS. Android stays in the flex flow to avoid overlap.
+          position: isAndroid ? 'relative' : 'absolute', 
+          borderTopWidth: 0,
+          backgroundColor: isAndroid ? '#050505' : 'transparent', 
+          elevation: 8, // Adds a slight shadow on Android
+          
+          // Let the bar height adjust based on safe area
+          height: isAndroid 
+            ? 70 + (insets.bottom > 0 ? insets.bottom : 0) 
+            : 64 + insets.bottom,
+            
+          paddingBottom: insets.bottom > 0 ? insets.bottom : (isAndroid ? 10 : 0),
+          paddingTop: 10,
+        },
+        tabBarBackground: () =>
+          Platform.OS === 'ios' ? (
+            <BlurView
+              intensity={80}
+              tint="dark"
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null,
       }}>
+
       <Tabs.Screen
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? "grid" : "grid-outline"} size={22} color={color} />
+          ),
         }}
       />
+
       <Tabs.Screen
         name="explore"
         options={{
           title: 'Explore',
-          tabBarIcon: ({ color }) => <MaterialIcons size={28} name="explore" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? "compass" : "compass-outline"} size={24} color={color} />
+          ),
         }}
       />
+
       <Tabs.Screen
         name="saved"
         options={{
-          title: 'Saved',
-          tabBarIcon: ({ color }) => <MaterialIcons size={28} name="bookmark" color={color} />,
+          title: 'Library',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? "book" : "book-outline"} size={22} color={color} />
+          ),
         }}
       />
+
       <Tabs.Screen
-        name="search"
+        name="community"
         options={{
-          title: 'Search',
-          tabBarIcon: ({ color }) => <Ionicons size={28} name="search-outline" color={color} />,
+          title: 'Social',
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialCommunityIcons
+              name={focused ? "account-group" : "account-group-outline"}
+              size={24}
+              color={color}
+            />
+          ),
         }}
       />
     </Tabs>
