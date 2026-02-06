@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const authMiddleware = require("../middleware/authMiddleware");
-const getDiscoveryFeed = require("../controllers/discoveryController.JS");
+const getDiscoveryFeed = require("../controllers/discoveryController");
 
 
 router.use(authMiddleware);
