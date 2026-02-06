@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "demo",
+    "scheme": "LibreRead",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -19,7 +19,12 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.judemoses.LibreRead",
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.INTERNET"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -47,7 +52,9 @@
       ],
       "expo-font",
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-file-system",
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true
@@ -55,7 +62,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "e21497ed-a9ad-4873-80c5-6acfb9f3f452"
+        "projectId": "1445eccc-4c1a-442b-bdbf-67f9b2acdcbc"
       }
     }
   }

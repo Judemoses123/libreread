@@ -13,32 +13,38 @@ export const useAuthBootstrap = () => {
         const bootstrap = async () => {
             try {
                 const token = await SecureStore.getItemAsync("accessToken");
+                const cachedUser = await SecureStore.getItemAsync("userProfile");
 
                 if (!token) {
-                    console.log("[AuthBootstrap] No token found, logging out");
                     dispatch(authLogout());
                     return;
                 }
 
+                // Set token immediately for any background syncs that might start
                 setAuthToken(token);
 
-                console.log("[AuthBootstrap] Fetching /auth/me with token", token);
-                const res = await api.get("/auth/me", {
-                    headers: { Authorization: `Bearer ${token}` },
-                });
+                // If we have a cached user, dispatch success immediately so the UI renders
+                if (cachedUser) {
+                    dispatch(authSuccess({ accessToken: token, user: JSON.parse(cachedUser) }));
+                }
 
-                console.log("[AuthBootstrap] User fetched:", res.data.user);
+                // Attempt to refresh profile from server in the background
+                try {
+                    const res = await api.get("/auth/me");
+                    const freshUser = res.data.user;
 
-                dispatch(
-                    authSuccess({
-                        accessToken: token,
-                        user: res.data.user,
-                    })
-                );
+                    // Update cache with fresh data
+                    await SecureStore.setItemAsync("userProfile", JSON.stringify(freshUser));
+                    dispatch(authSuccess({ accessToken: token, user: freshUser }));
+                } catch (netErr) {
+                    console.log("[Auth] Background profile refresh failed (offline), using cache.");
+                    // Only logout if the server explicitly says the token is invalid (401/403)
+                    if (netErr.response?.status === 401 || netErr.response?.status === 403) {
+                        dispatch(authLogout());
+                    }
+                }
             } catch (err) {
-                console.error("[AuthBootstrap] Failed to fetch user:", err);
-                setAuthToken(undefined);
-                dispatch(authLogout());
+                console.error("[AuthBootstrap] Critical Error:", err);
             } finally {
                 setReady(true);
             }

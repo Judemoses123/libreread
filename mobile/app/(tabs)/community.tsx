@@ -1,209 +1,162 @@
 import React, { useEffect, useState, useCallback } from "react";
 import {
-    View,
-    Text,
-    StyleSheet,
-    FlatList,
-    Pressable,
-    Image,
-    ActivityIndicator,
-    RefreshControl,
-    Platform,
-    StatusBar
+    View, Text, StyleSheet, FlatList, Pressable, Image,
+    ActivityIndicator, RefreshControl, Platform, StatusBar
 } from "react-native";
-import { FontAwesome, Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { useSelector } from "react-redux";
-
+import { api } from "@/services/api";
+import { StorageService } from "@/services/StorageService";
 import Header from "@/components/Header";
 import CreatePostModal from "@/components/CreatePostModal";
-import { api } from "@/services/api";
 
-type Post = {
-    _id: string;
-    user: {
-        name: string;
-        avatar?: string;
-    };
-    content: string; // Synced with Backend
-    highlight?: string; // Synced with Backend (String)
-    book?: {
-        gutenId: number;
-        title: string;
-        cover?: string;
-    };
-    likesCount: number; // Synced with Backend (Flattened)
-    commentsCount: number; // Synced with Backend (Flattened)
-    createdAt: string;
-};
+const Community = () => {
+    const [posts, setPosts] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [isOffline, setIsOffline] = useState(false);
+    const [showCreate, setShowCreate] = useState(false);
 
-/* -------------------- Post Component -------------------- */
+    const user = useSelector((state: any) => state.auth?.user);
 
-const PostCard = ({ post }: { post: Post }) => {
-    const getTimeAgo = (date: string) => {
-        const seconds = Math.floor((new Date().getTime() - new Date(date).getTime()) / 1000);
-        let interval = seconds / 31536000;
+    /**
+     * Syncs the feed by loading cache first and then hitting the network.
+     */
+    const syncFeed = useCallback(async (isRefresh = false) => {
+        if (isRefresh) setRefreshing(true);
 
-        if (interval > 1) return Math.floor(interval) + "y ago";
-        interval = seconds / 2592000;
-        if (interval > 1) return Math.floor(interval) + "mo ago";
-        interval = seconds / 86400;
-        if (interval > 1) return Math.floor(interval) + "d ago";
-        interval = seconds / 3600;
-        if (interval > 1) return Math.floor(interval) + "h ago";
-        interval = seconds / 60;
-        if (interval > 1) return Math.floor(interval) + "m ago";
-        return "Just now";
-    };
+        // 1. Try to load from local SQLite cache for instant UI feedback
+        if (!isRefresh) {
+            const cachedData = await StorageService.getCache<any[]>("community_feed");
+            if (cachedData) {
+                setPosts(cachedData);
+                setLoading(false);
+            }
+        }
 
-    return (
+        try {
+            // 2. Fetch fresh content from the API
+            const res = await api.get("/posts");
+            const freshPosts = res.data?.posts || [];
+
+            setPosts(freshPosts);
+            setIsOffline(false);
+
+            // 3. Update the cache for the next session
+            await StorageService.setCache("community_feed", freshPosts);
+        } catch (err) {
+            setIsOffline(true);
+
+            // Fallback: If network fails and we haven't loaded cache yet
+            if (posts.length === 0) {
+                const cachedFallback = await StorageService.getCache<any[]>("community_feed");
+                if (cachedFallback) setPosts(cachedFallback);
+            }
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    }, [posts.length]);
+
+    useEffect(() => {
+        syncFeed();
+    }, [syncFeed]);
+
+    const renderPost = ({ item }: { item: any }) => (
         <View style={styles.card}>
             <View style={styles.cardHeader}>
                 <Image
-                    source={{
-                        uri: post.user?.avatar || `https://ui-avatars.com/api/?name=${post.user?.name || 'User'}&background=6C63FF&color=fff`,
-                    }}
+                    source={{ uri: item.user?.avatar || `https://ui-avatars.com/api/?name=${item.user?.name || 'User'}&background=6C63FF&color=fff` }}
                     style={styles.avatar}
                 />
-                <View style={styles.headerInfo}>
-                    <Text style={styles.username}>{post.user?.name || "Bibliophile"}</Text>
-                    <Text style={styles.timestamp}>{getTimeAgo(post.createdAt)}</Text>
+                <View style={styles.headerText}>
+                    <Text style={styles.username}>{item.user?.name || "Bibliophile"}</Text>
+                    <Text style={styles.timestamp}>
+                        {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recently'}
+                    </Text>
                 </View>
-                <Pressable style={styles.moreOptions} hitSlop={10}>
+                <Pressable hitSlop={12}>
                     <Ionicons name="ellipsis-horizontal" size={18} color="#444" />
                 </Pressable>
             </View>
 
-            <Text style={styles.content}>{post.content}</Text>
+            <Text style={styles.postContent}>{item.content}</Text>
 
-            {post.highlight && (
-                <View style={styles.highlightWrapper}>
-                    <View style={styles.quoteBar} />
-                    <View style={styles.highlightContent}>
-                        <FontAwesome name="quote-left" size={14} color="#FFD166" style={{ marginBottom: 4 }} />
-                        <Text style={styles.highlightText}>{post.highlight}</Text>
-                    </View>
+            {item.highlight && (
+                <View style={styles.highlightSection}>
+                    <View style={styles.quoteAccent} />
+                    <Text style={styles.highlightText}>"{item.highlight}"</Text>
                 </View>
             )}
 
-            {post.book && (
-                <Pressable
-                    style={styles.bookReference}
-                    onPress={() => router.push(`/(stack)/BookDetail/${post.book?.gutenId}`)}
-                >
-                    {post.book.cover ? (
-                        <Image source={{ uri: post.book.cover }} style={styles.miniCover} />
-                    ) : (
-                        <View style={[styles.miniCover, { backgroundColor: '#222', justifyContent: 'center', alignItems: 'center' }]}>
-                            <Ionicons name="book" size={16} color="#444" />
-                        </View>
-                    )}
-                    <View style={styles.bookMeta}>
-                        <Text style={styles.bookRefLabel}>Discussing</Text>
-                        <Text style={styles.bookRefTitle} numberOfLines={1}>{post.book.title}</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={16} color="#444" />
-                </Pressable>
-            )}
-
-            <View style={styles.divider} />
-
-            <View style={styles.actions}>
-                <Pressable style={styles.interactionBtn}>
-                    <Ionicons name="heart-outline" size={22} color="#FF2D55" />
-                    <Text style={styles.interactionText}>{post.likesCount || 0}</Text>
-                </Pressable>
-
-                <Pressable style={styles.interactionBtn}>
-                    <Ionicons name="chatbubble-outline" size={20} color="#6C63FF" />
-                    <Text style={styles.interactionText}>{post.commentsCount || 0}</Text>
-                </Pressable>
-
+            <View style={styles.actionRow}>
+                <View style={styles.statItem}>
+                    <Ionicons name="heart-outline" size={20} color="#FF2D55" />
+                    <Text style={styles.statText}>{item.likesCount || 0}</Text>
+                </View>
+                <View style={styles.statItem}>
+                    <Ionicons name="chatbubble-outline" size={18} color="#6C63FF" />
+                    <Text style={styles.statText}>{item.commentsCount || 0}</Text>
+                </View>
                 <View style={{ flex: 1 }} />
-
-                <Pressable style={styles.interactionBtn}>
-                    <Ionicons name="share-outline" size={20} color="#888" />
+                <Pressable hitSlop={10}>
+                    <Ionicons name="share-outline" size={18} color="#555" />
                 </Pressable>
             </View>
         </View>
     );
-};
-
-/* -------------------- Main Screen -------------------- */
-
-const Community = () => {
-    const [posts, setPosts] = useState<Post[]>([]);
-    const [showCreatePost, setShowCreatePost] = useState(false);
-    const [refreshing, setRefreshing] = useState(false);
-    const user = useSelector((state: any) => state.auth?.user);
-
-    const fetchFeed = useCallback(async (isRefresh = false) => {
-        try {
-            if (isRefresh) setRefreshing(true);
-            const res = await api.get("/posts");
-            setPosts(res.data?.posts || []);
-        } catch (err) {
-            console.error("Community Feed Error:", err);
-        } finally {
-            setRefreshing(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        fetchFeed();
-    }, [fetchFeed]);
 
     return (
         <View style={styles.container}>
             <Header location="Community" />
 
+            {isOffline && (
+                <View style={styles.offlineWarning}>
+                    <Ionicons name="cloud-offline" size={12} color="#888" />
+                    <Text style={styles.offlineWarningText}>Viewing cached content while offline</Text>
+                </View>
+            )}
+
             <FlatList
                 data={posts}
-                keyExtractor={(item) => item._id}
-                renderItem={({ item }) => <PostCard post={item} />}
-                contentContainerStyle={styles.listContent}
+                keyExtractor={(item) => item._id || Math.random().toString()}
+                renderItem={renderPost}
+                contentContainerStyle={styles.listPadding}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
                     <RefreshControl
                         refreshing={refreshing}
-                        onRefresh={() => fetchFeed(true)}
+                        onRefresh={() => syncFeed(true)}
                         tintColor="#6C63FF"
-                        colors={["#6C63FF"]} // Android
                     />
                 }
                 ListHeaderComponent={
-                    <Pressable
-                        style={styles.createTrigger}
-                        onPress={() => setShowCreatePost(true)}
-                    >
+                    <Pressable style={styles.createTrigger} onPress={() => setShowCreate(true)}>
                         <Image
                             source={{ uri: user?.avatar || `https://ui-avatars.com/api/?name=${user?.name || 'Me'}&background=6C63FF&color=fff` }}
                             style={styles.miniAvatar}
                         />
-                        <View style={styles.triggerInput}>
-                            <Text style={styles.triggerText}>Share a thought or a quote...</Text>
-                        </View>
-                        <Ionicons name="add-circle" size={24} color="#6C63FF" style={{ marginLeft: 12 }} />
+                        <Text style={styles.triggerPlaceholder}>Share a thought or a quote...</Text>
+                        <Ionicons name="add-circle" size={24} color="#6C63FF" />
                     </Pressable>
                 }
                 ListEmptyComponent={
-                    !refreshing ? (
-                        <View style={styles.emptyContainer}>
-                            <Ionicons name="book-outline" size={48} color="#1A1A1A" />
-                            <Text style={styles.emptyText}>No posts yet.</Text>
-                            <Text style={styles.emptySubText}>Be the first to share an insight!</Text>
-                        </View>
+                    loading ? (
+                        <ActivityIndicator color="#6C63FF" style={{ marginTop: 60 }} />
                     ) : (
-                        <ActivityIndicator style={{ marginTop: 40 }} color="#6C63FF" />
+                        <View style={styles.emptyState}>
+                            <Ionicons name="planet-outline" size={48} color="#222" />
+                            <Text style={styles.emptyStateText}>No posts yet.</Text>
+                        </View>
                     )
                 }
             />
 
             <CreatePostModal
-                visible={showCreatePost}
+                visible={showCreate}
                 onClose={() => {
-                    setShowCreatePost(false);
-                    fetchFeed(); // Refresh feed after closing modal
+                    setShowCreate(false);
+                    syncFeed(true);
                 }}
             />
         </View>
@@ -216,11 +169,24 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: "#050505",
-        paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+        paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0
     },
-    listContent: { paddingBottom: 100 },
+    listPadding: { paddingBottom: 100 },
 
-    /* Create Post Trigger */
+    // Offline Feedback
+    offlineWarning: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#111',
+        paddingVertical: 8,
+        gap: 8,
+        borderBottomWidth: 1,
+        borderBottomColor: '#1A1A1A'
+    },
+    offlineWarningText: { color: '#888', fontSize: 11, fontWeight: '600' },
+
+    // Create Post Bar
     createTrigger: {
         flexDirection: "row",
         alignItems: "center",
@@ -231,73 +197,56 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#1E1E1E",
         shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 5,
-        elevation: 3,
+        shadowOpacity: 0.1,
+        shadowRadius: 10,
+        elevation: 2
     },
-    miniAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#222' },
-    triggerInput: { flex: 1, marginLeft: 12 },
-    triggerText: { color: "#555", fontSize: 14, fontWeight: "500" },
+    miniAvatar: { width: 34, height: 34, borderRadius: 17 },
+    triggerPlaceholder: { flex: 1, marginLeft: 12, color: "#555", fontSize: 14, fontWeight: '500' },
 
-    /* Card Styling */
+    // Card Design
     card: {
         backgroundColor: "#121212",
         marginHorizontal: 16,
         marginBottom: 16,
-        borderRadius: 24,
         padding: 18,
+        borderRadius: 24,
         borderWidth: 1,
-        borderColor: "#1E1E1E",
+        borderColor: "#1A1A1A"
     },
     cardHeader: { flexDirection: "row", alignItems: "center", marginBottom: 14 },
-    headerInfo: { flex: 1, marginLeft: 12 },
-    avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#1A1A1A" },
+    avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#222' },
+    headerText: { flex: 1, marginLeft: 12 },
     username: { color: "white", fontWeight: "700", fontSize: 16 },
     timestamp: { color: "#444", fontSize: 12, marginTop: 2 },
-    moreOptions: { padding: 4 },
 
-    content: { color: "#E0E0E0", fontSize: 15, lineHeight: 24, letterSpacing: 0.2 },
+    postContent: { color: "#E0E0E0", fontSize: 15, lineHeight: 24, letterSpacing: 0.3 },
 
-    /* Highlight Section */
-    highlightWrapper: {
-        flexDirection: "row",
+    // Highlight Section
+    highlightSection: {
+        flexDirection: 'row',
         backgroundColor: "#0A0A0A",
+        padding: 16,
         borderRadius: 16,
-        marginTop: 14,
-        overflow: "hidden",
+        marginTop: 16,
         borderWidth: 1,
         borderColor: '#1A1A1A'
     },
-    quoteBar: { width: 4, backgroundColor: "#FFD166" },
-    highlightContent: { padding: 14, flex: 1 },
-    highlightText: { color: "#BBB", fontSize: 14, fontStyle: "italic", lineHeight: 22 },
+    quoteAccent: { width: 4, backgroundColor: '#6C63FF', borderRadius: 2, marginRight: 14 },
+    highlightText: { flex: 1, color: "#AAA", fontStyle: "italic", fontSize: 14, lineHeight: 22 },
 
-    /* Book Reference */
-    bookReference: {
+    // Interactions
+    actionRow: {
         flexDirection: "row",
-        alignItems: "center",
-        backgroundColor: "#181818",
-        padding: 10,
-        borderRadius: 14,
-        marginTop: 14,
-        borderWidth: 1,
-        borderColor: "#222",
+        marginTop: 20,
+        paddingTop: 16,
+        borderTopWidth: 1,
+        borderTopColor: "#1E1E1E",
+        alignItems: 'center'
     },
-    miniCover: { width: 36, height: 54, borderRadius: 6 },
-    bookMeta: { flex: 1, marginLeft: 12 },
-    bookRefLabel: { color: "#666", fontSize: 9, fontWeight: "800", textTransform: "uppercase", letterSpacing: 1 },
-    bookRefTitle: { color: "#6C63FF", fontWeight: "700", fontSize: 14, marginTop: 2 },
+    statItem: { flexDirection: "row", alignItems: "center", marginRight: 28 },
+    statText: { color: "#666", marginLeft: 8, fontSize: 14, fontWeight: "600" },
 
-    divider: { height: 1, backgroundColor: "#1E1E1E", marginTop: 18 },
-
-    /* Interactions */
-    actions: { flexDirection: "row", marginTop: 14, alignItems: "center" },
-    interactionBtn: { flexDirection: "row", alignItems: "center", marginRight: 28, paddingVertical: 4 },
-    interactionText: { color: "#666", marginLeft: 8, fontSize: 14, fontWeight: "600" },
-
-    /* Empty State */
-    emptyContainer: { alignItems: "center", marginTop: 80, paddingHorizontal: 40 },
-    emptyText: { color: "white", marginTop: 16, fontSize: 18, fontWeight: "700" },
-    emptySubText: { color: "#444", marginTop: 8, fontSize: 14, textAlign: 'center' },
+    emptyState: { alignItems: 'center', marginTop: 100 },
+    emptyStateText: { color: '#444', marginTop: 12, fontSize: 16, fontWeight: '600' }
 });

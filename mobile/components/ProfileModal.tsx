@@ -12,7 +12,10 @@ const ProfileModal = ({ visible, onClose }) => {
 
     const handleLogout = async () => {
         try {
-            await SecureStore.deleteItemAsync("accessToken");
+            await Promise.all([
+                SecureStore.deleteItemAsync("accessToken"),
+                SecureStore.deleteItemAsync("userProfile"),
+            ]);
 
             setAuthToken(null);
 

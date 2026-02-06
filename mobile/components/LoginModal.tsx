@@ -45,7 +45,13 @@ const LoginModal = ({ visible, onClose }) => {
 
     const handleAuthResponse = async (data) => {
         const { accessToken, user } = data;
-        await SecureStore.setItemAsync("accessToken", accessToken);
+
+        // Save everything for the next offline boot
+        await Promise.all([
+            SecureStore.setItemAsync("accessToken", accessToken),
+            SecureStore.setItemAsync("userProfile", JSON.stringify(user))
+        ]);
+
         setAuthToken(accessToken);
         dispatch(authSuccess({ accessToken, user }));
         onClose();
@@ -320,7 +326,6 @@ const GoogleIcon = () => (
             style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap' }}
             maskElement={
                 <View style={{ flex: 1, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center' }}>
-                    {/* The text/icon that acts as the clip mask */}
                     <Text style={{ fontSize: 18, fontWeight: '900', color: 'black' }}>G</Text>
                 </View>
             }
