@@ -15,7 +15,7 @@ export const gutendex = axios.create({
    My Backend API
    ============================ */
 export const api = axios.create({
-    baseURL: "http://192.168.1.104:8080", // your backend URL
+    baseURL: "http://192.168.1.103:8080", // your backend URL
     timeout: 10000,
     headers: {
         "Content-Type": "application/json",
