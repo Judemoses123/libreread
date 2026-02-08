@@ -40,6 +40,8 @@ const PostSchema = new mongoose.Schema(
             default: false,
             index: true,
         },
+        likes: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+        commentsCount: { type: Number, default: 0 },
     },
     { timestamps: true }
 );
