@@ -5,6 +5,10 @@ An Android ebook reader for public-domain books. It pulls the catalogue from
 download books and read them offline, keeps your library and reading progress in sync
 across devices, and has a small community feed for sharing quotes from what you're reading.
 
+| Home | Book | Explore | Reader | Community |
+|---|---|---|---|---|
+| ![Home](docs/screenshots/home.jpg) | ![Book](docs/screenshots/book.jpg) | ![Explore](docs/screenshots/explore.jpg) | ![Reader](docs/screenshots/reader.jpg) | ![Community](docs/screenshots/community.jpg) |
+
 ```
 mobile/   React Native app (Expo, expo-router)
 server/   Node.js + Express API on MongoDB
