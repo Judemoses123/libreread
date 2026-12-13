@@ -5,6 +5,8 @@ An Android ebook reader for public-domain books. It pulls the catalogue from
 download books and read them offline, keeps your library and reading progress in sync
 across devices, and has a small community feed for sharing quotes from what you're reading.
 
+**[Download the APK](https://github.com/Judemoses123/libreread/releases/latest)** (Android, 64-bit ARM).
+
 | Home | Book | Explore | Reader | Community |
 |---|---|---|---|---|
 | ![Home](docs/screenshots/home.jpg) | ![Book](docs/screenshots/book.jpg) | ![Explore](docs/screenshots/explore.jpg) | ![Reader](docs/screenshots/reader.jpg) | ![Community](docs/screenshots/community.jpg) |
