@@ -24,7 +24,8 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.INTERNET"
-      ]
+      ],
+      "newArchEnabled": true
     },
     "web": {
       "bundler": "metro",
@@ -54,7 +55,26 @@
       "expo-web-browser",
       "expo-secure-store",
       "expo-file-system",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 35,
+            "buildToolsVersion": "35.0.0",
+            "kotlinVersion": "1.9.24",
+            "newArchEnabled": true
+          }
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow reading text aloud"
+        }
+      ],
+      "react-native-sherpa-onnx"
     ],
     "experiments": {
       "typedRoutes": true

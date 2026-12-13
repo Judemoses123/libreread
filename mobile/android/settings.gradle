@@ -37,3 +37,6 @@ expoAutolinking.useExpoVersionCatalog()
 
 include ':app'
 includeBuild(expoAutolinking.reactNativeGradlePlugin)
+
+include ':react-native-sherpa-onnx'
+project(':react-native-sherpa-onnx').projectDir = new File(rootDir, '../node_modules/react-native-sherpa-onnx/android')

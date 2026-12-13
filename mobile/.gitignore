@@ -36,3 +36,10 @@ yarn-error.*
 *.tsbuildinfo
 
 app-example
+
+# env
+.env
+
+# firebase config and the TTS voice model (see README)
+google-services.json
+assets/models/
