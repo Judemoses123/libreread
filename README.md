@@ -48,8 +48,8 @@ npm install
 npm run dev
 ```
 
-Or with Docker: `docker build -t libreread-server server` and run it with the same
-environment variables.
+Or with Docker, which also starts MongoDB: `cd server && docker compose up -d` (it reads
+the same `.env`).
 
 ### Endpoints
 
