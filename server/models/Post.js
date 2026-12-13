@@ -8,14 +8,12 @@ const PostSchema = new mongoose.Schema(
             required: true,
             index: true,
         },
-        // Changed 'text' to 'content' to match UI
         content: {
             type: String,
             required: true,
             trim: true,
             maxlength: 1000,
         },
-        // Simplified highlight to match UI payload
         highlight: {
             type: String,
             trim: true,
@@ -26,7 +24,6 @@ const PostSchema = new mongoose.Schema(
             title: { type: String, trim: true },
             cover: { type: String },
         },
-        // Flattened these fields for easier mapping to the UI
         likesCount: {
             type: Number,
             default: 0,
@@ -41,7 +38,6 @@ const PostSchema = new mongoose.Schema(
             index: true,
         },
         likes: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
-        commentsCount: { type: Number, default: 0 },
     },
     { timestamps: true }
 );

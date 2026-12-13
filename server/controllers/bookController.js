@@ -1,15 +1,11 @@
 const SavedBook = require("../models/SavedBook");
 
-/**
- * GET /saved-books
- * Get all saved books for the logged-in user
- */
 const getSavedBooks = async (req, res) => {
     try {
         const userId = req.user._id;
         const savedBooks = await SavedBook
             .find({ userId })
-            .sort({ lastReadAt: -1, savedAt: -1 }); // Show recently read first
+            .sort({ lastReadAt: -1, savedAt: -1 });
 
         res.status(200).json({ savedBooks });
     } catch (err) {
@@ -17,11 +13,6 @@ const getSavedBooks = async (req, res) => {
     }
 };
 
-/**
- * POST /saved-books
- * Save a book (by Gutenberg ID)
- * body: { gutenId }
- */
 const saveBook = async (req, res) => {
     try {
         const userId = req.user._id;
@@ -44,11 +35,6 @@ const saveBook = async (req, res) => {
     }
 };
 
-/**
- * PATCH /saved-books/:gutenId
- * Update saved book status (to-read, reading, read)
- * body: { status }
- */
 const updateSavedBook = async (req, res) => {
     try {
         const userId = req.user._id;
@@ -72,10 +58,6 @@ const updateSavedBook = async (req, res) => {
     }
 };
 
-/**
- * DELETE /saved-books/:gutenId
- * Unsave a book
- */
 const deleteSavedBook = async (req, res) => {
     try {
         const userId = req.user._id;
@@ -103,8 +85,6 @@ const syncProgress = async (req, res) => {
         const { gutenId } = req.params;
         const userId = req.user._id;
 
-        // Determine status: If they've started, mark as reading. 
-        // If progress is 100, mark as read.
         let statusUpdate = {};
         if (progress > 0 && progress < 100) statusUpdate.status = "reading";
         if (progress >= 100) statusUpdate.status = "read";
@@ -154,10 +134,6 @@ const getReadingStats = async (req, res) => {
     }
 };
 
-/**
- * GET /books/check/:gutenId
- * Check if a specific book is in the user's library
- */
 const checkBookStatus = async (req, res) => {
     try {
         const userId = req.user._id;

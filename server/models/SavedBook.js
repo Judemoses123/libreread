@@ -4,9 +4,9 @@ const SavedBookSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     gutenId: { type: Number, required: true },
     status: { type: String, enum: ['to-read', 'reading', 'read'], default: 'to-read' },
-    progress: { type: Number, default: 0 }, // 0 to 100
+    progress: { type: Number, default: 0 },
     lastChapter: { type: String, default: 'Introduction' },
-    readingTime: { type: Number, default: 0 }, // total minutes
+    readingTime: { type: Number, default: 0 },
     lastReadAt: { type: Date, default: Date.now },
     savedAt: { type: Date, default: Date.now }
 });

@@ -1,4 +1,3 @@
-// controllers/auth.controller.js
 const bcrypt = require("bcrypt");
 const { OAuth2Client } = require("google-auth-library");
 
@@ -9,37 +8,32 @@ const googleClient = new OAuth2Client(
     process.env.GOOGLE_WEB_CLIENT_ID
 );
 
-/* ============================
-   EMAIL + PASSWORD SIGNUP
-   ============================ */
 const signup = async (req, res) => {
-    console.log("Signup request body:", req.body);
     const { name, email, password } = req.body;
 
-    // 1️⃣ Basic validation
     if (!name || !email || !password) {
         return res.status(400).json({ message: "Name, email, and password are required" });
     }
 
-    // 2️⃣ Check if user already exists
+    if (password.length < 8) {
+        return res.status(400).json({ message: "Password must be at least 8 characters" });
+    }
+
     const existingUser = await User.findOne({ email });
     if (existingUser) {
         return res.status(409).json({ message: "Email already registered" });
     }
 
-    // 3️⃣ Hash password
     const saltRounds = 10;
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
-    // 4️⃣ Create user
     const user = await User.create({
         name,
         email,
         passwordHash,
-        provider: "local", // differentiate from Google users
+        provider: "local",
     });
 
-    // 5️⃣ Issue token
     const accessToken = signToken(user);
 
     res.status(201).json({
@@ -53,12 +47,7 @@ const signup = async (req, res) => {
     });
 };
 
-
-/* ============================
-   EMAIL + PASSWORD LOGIN
-   ============================ */
 const login = async (req, res) => {
-    console.log("Login request body:", req.body);
     const { email, password } = req.body;
 
     if (!email || !password) {
@@ -67,12 +56,10 @@ const login = async (req, res) => {
 
     const user = await User.findOne({ email });
 
-    // 1️⃣ User does not exist
     if (!user) {
         return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    // 2️⃣ User exists but signed up with Google
     if (user.provider === "google" && !user.passwordHash) {
         return res.status(409).json({
             message: "This account was created using Google. Please sign in with Google.",
@@ -80,19 +67,16 @@ const login = async (req, res) => {
         });
     }
 
-    // 3️⃣ Password-based user, but no password (edge safety)
     if (!user.passwordHash) {
         return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    // 4️⃣ Compare password
     const valid = await bcrypt.compare(password, user.passwordHash);
 
     if (!valid) {
         return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    // 5️⃣ Success
     const accessToken = signToken(user);
 
     res.status(200).json({
@@ -106,24 +90,22 @@ const login = async (req, res) => {
     });
 };
 
-
-/* ============================
-   GOOGLE LOGIN
-   ============================ */
 const googleLogin = async (req, res) => {
-    console.log("Google login request body:", req.body);
     const { idToken } = req.body;
 
     if (!idToken)
         return res.status(400).json({ message: "Missing Google token" });
 
-    // 1️⃣ Verify token with Google
-    const ticket = await googleClient.verifyIdToken({
-        idToken,
-        audience: process.env.GOOGLE_WEB_CLIENT_ID,
-    });
-
-    const payload = ticket.getPayload();
+    let payload;
+    try {
+        const ticket = await googleClient.verifyIdToken({
+            idToken,
+            audience: process.env.GOOGLE_WEB_CLIENT_ID,
+        });
+        payload = ticket.getPayload();
+    } catch (err) {
+        return res.status(401).json({ message: "Invalid Google token" });
+    }
 
     const {
         sub: googleId,
@@ -132,7 +114,6 @@ const googleLogin = async (req, res) => {
         picture,
     } = payload;
 
-    // 2️⃣ Find or create user
     let user = await User.findOne({ email });
 
     if (!user) {
@@ -145,7 +126,6 @@ const googleLogin = async (req, res) => {
         });
     }
 
-    // 3️⃣ Issue YOUR token
     const accessToken = signToken(user);
 
     res.status(200).json({
@@ -159,14 +139,8 @@ const googleLogin = async (req, res) => {
     });
 };
 
-/* ============================
-   GET CURRENT USER (TOKEN CHECK)
-   ============================ */
 const getMe = async (req, res) => {
-    // req.user is injected by authMiddleware
     const user = req.user;
-
-    console.log("GetMe user:", user);
 
     res.status(200).json({
         user: {

@@ -1,20 +1,19 @@
 const Post = require("../models/Post");
-const Comment = require("../models/Comment"); // Ensure this model exists
-const { default: mongoose } = require("mongoose");
+const Comment = require("../models/Comment");
+const mongoose = require("mongoose");
 
-/* ---------------- HELPER: Format Post for Frontend ---------------- */
 const formatPost = (post, userId) => {
     if (!post) return null;
     const postObj = post.toObject ? post.toObject() : post;
     return {
         ...postObj,
-        user: postObj.author, // Map author to user
-        author: undefined,    // Clean up
+        user: postObj.author,
+        author: undefined,
+        likesCount: postObj.likes ? postObj.likes.length : 0,
         isLiked: postObj.likes ? postObj.likes.some(id => id.toString() === userId?.toString()) : false
     };
 };
 
-/* ---------------- GET FEED (All Posts) ---------------- */
 const getPosts = async (req, res) => {
     try {
         const userId = req.user?._id;
@@ -23,29 +22,25 @@ const getPosts = async (req, res) => {
         const posts = await Post.aggregate([
             { $match: { isDeleted: false } },
 
-            // 1. Calculate the raw Engagement Score
             {
                 $addFields: {
                     likesCount: { $size: { $ifNull: ["$likes", []] } },
-                    // commentsCount is already a field in your model based on addComment logic
                     engagementScore: {
                         $add: [
                             { $size: { $ifNull: ["$likes", []] } },
                             { $multiply: ["$commentsCount", 2] },
-                            1 // Base score so new posts aren't 0
+                            1
                         ]
                     },
-                    // 2. Calculate Age in Hours
                     ageInHours: {
                         $divide: [
                             { $subtract: [new Date(), "$createdAt"] },
-                            3600000 // ms to hours
+                            3600000
                         ]
                     }
                 }
             },
 
-            // 3. Apply the Decay Formula (The "ML" feel)
             {
                 $addFields: {
                     rankScore: {
@@ -57,14 +52,12 @@ const getPosts = async (req, res) => {
                 }
             },
 
-            // 4. Sort by the calculated Rank
             { $sort: { rankScore: -1 } },
             { $limit: 50 },
 
-            // 5. Populate Author (Manual lookup needed in Aggregation)
             {
                 $lookup: {
-                    from: "users", // ensure this matches your User collection name
+                    from: "users",
                     localField: "author",
                     foreignField: "_id",
                     as: "user"
@@ -72,7 +65,6 @@ const getPosts = async (req, res) => {
             },
             { $unwind: "$user" },
 
-            // 6. Project/Format for Frontend
             {
                 $project: {
                     content: 1,
@@ -80,7 +72,7 @@ const getPosts = async (req, res) => {
                     book: 1,
                     createdAt: 1,
                     commentsCount: 1,
-                    likes: 1,
+                    likesCount: 1,
                     "user.name": 1,
                     "user.avatar": 1,
                     "user._id": 1,
@@ -97,13 +89,11 @@ const getPosts = async (req, res) => {
 
         res.status(200).json({ posts });
     } catch (error) {
-        console.error("Discovery Error:", error);
+        console.error("Feed error:", error);
         res.status(500).json({ message: "Algorithm failed to fetch posts" });
     }
 };
 
-/* ---------------- GET SINGLE POST DETAIL ---------------- */
-// GET /posts/:postId
 const getPostDetail = async (req, res) => {
     try {
         const { postId } = req.params;
@@ -120,8 +110,6 @@ const getPostDetail = async (req, res) => {
     }
 };
 
-/* ---------------- GET COMMENTS FOR POST ---------------- */
-// GET /posts/:postId/comments
 const getComments = async (req, res) => {
     try {
         const { postId } = req.params;
@@ -135,12 +123,11 @@ const getComments = async (req, res) => {
     }
 };
 
-/* ---------------- CREATE COMMENT ---------------- */
-// POST /posts/:postId/comments
 const addComment = async (req, res) => {
     try {
         const { postId } = req.params;
         const { content } = req.body;
+        if (!content?.trim()) return res.status(400).json({ message: "Comment can't be empty" });
 
         const comment = await Comment.create({
             post: postId,
@@ -148,7 +135,6 @@ const addComment = async (req, res) => {
             content: content.trim()
         });
 
-        // Increment counter on the Post
         await Post.findByIdAndUpdate(postId, { $inc: { commentsCount: 1 } });
 
         const populatedComment = await comment.populate("author", "name avatar");
@@ -158,9 +144,6 @@ const addComment = async (req, res) => {
     }
 };
 
-/* ---------------- TOGGLE LIKE ---------------- */
-// POST /posts/:postId/like
-/* ---------------- TOGGLE LIKE ---------------- */
 const toggleLike = async (req, res) => {
     try {
         const { postId } = req.params;
@@ -179,7 +162,6 @@ const toggleLike = async (req, res) => {
 
         await post.save();
 
-        // Return explicit state to keep frontend in sync
         res.status(200).json({
             likesCount: post.likes.length,
             isLiked: !isLiked
@@ -189,7 +171,6 @@ const toggleLike = async (req, res) => {
     }
 };
 
-/* ---------------- CREATE POST ---------------- */
 const createPost = async (req, res) => {
     try {
         const { content, highlight, book } = req.body;
@@ -209,7 +190,6 @@ const createPost = async (req, res) => {
     }
 };
 
-/* ---------------- DELETE POST (SOFT) ---------------- */
 const deletePost = async (req, res) => {
     try {
         const post = await Post.findOneAndUpdate(

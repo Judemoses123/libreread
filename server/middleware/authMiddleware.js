@@ -20,7 +20,6 @@ const authMiddleware = async (req, res, next) => {
         req.user = user;
         next();
     } catch (err) {
-        console.error("Auth middleware error:", err);
         return res.status(401).json({ message: "Unauthorized" });
     }
 };

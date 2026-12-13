@@ -22,7 +22,6 @@ const getDiscoveryFeed = async (req, res) => {
             { title: "Dystopian Origins", query: "topic=dystopia" },
             { title: "Short Story Masterpieces", query: "topic=short-stories" }
         ];
-        // Use the day of the month to pick a category (stays same for 24h)
         const day = new Date().getDate();
         const selected = categories[day % categories.length];
 
