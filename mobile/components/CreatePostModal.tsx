@@ -27,7 +27,6 @@ const CreatePostModal = ({ visible, onClose }: Props) => {
     const [attachHighlight, setAttachHighlight] = useState(false);
     const [selectedBook, setSelectedBook] = useState<any | null>(null);
 
-    // Book Search State
     const [books, setBooks] = useState<any[]>([]);
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
@@ -121,10 +120,8 @@ const CreatePostModal = ({ visible, onClose }: Props) => {
                     style={styles.keyboardView}
                 >
                     <View style={styles.modalContent}>
-                        {/* Drag Handle */}
                         <View style={styles.dragHandle} />
 
-                        {/* Header */}
                         <View style={styles.header}>
                             <Pressable onPress={mode === "search" ? () => setMode("compose") : resetAndClose} style={styles.iconBtn}>
                                 <Ionicons name={mode === "search" ? "arrow-back" : "close"} size={24} color="#FFF" />

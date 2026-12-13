@@ -9,6 +9,7 @@ import { api } from "@/services/api";
 import { StorageService } from "@/services/StorageService";
 import Header from "@/components/Header";
 import CreatePostModal from "@/components/CreatePostModal";
+import { router } from "expo-router";
 
 const Community = () => {
     const [posts, setPosts] = useState<any[]>([]);
@@ -19,51 +20,78 @@ const Community = () => {
 
     const user = useSelector((state: any) => state.auth?.user);
 
-    /**
-     * Syncs the feed by loading cache first and then hitting the network.
-     */
     const syncFeed = useCallback(async (isRefresh = false) => {
         if (isRefresh) setRefreshing(true);
 
-        // 1. Try to load from local SQLite cache for instant UI feedback
-        if (!isRefresh) {
-            const cachedData = await StorageService.getCache<any[]>("community_feed");
-            if (cachedData) {
-                setPosts(cachedData);
+        if (!isRefresh && posts.length === 0) {
+            const cached = await StorageService.getCache<any[]>("community_feed");
+            if (cached) {
+                setPosts(cached);
                 setLoading(false);
             }
         }
 
         try {
-            // 2. Fetch fresh content from the API
             const res = await api.get("/posts");
-            const freshPosts = res.data?.posts || [];
-
+            const freshPosts = (res.data?.posts || []).map((p: any) => ({
+                ...p,
+                likesCount: p.likesCount ?? p.likes?.length ?? 0
+            }));
             setPosts(freshPosts);
             setIsOffline(false);
-
-            // 3. Update the cache for the next session
             await StorageService.setCache("community_feed", freshPosts);
         } catch (err) {
             setIsOffline(true);
-
-            // Fallback: If network fails and we haven't loaded cache yet
-            if (posts.length === 0) {
-                const cachedFallback = await StorageService.getCache<any[]>("community_feed");
-                if (cachedFallback) setPosts(cachedFallback);
-            }
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
     }, [posts.length]);
 
+    const handleToggleLike = async (postId: string) => {
+        const originalPosts = [...posts];
+
+        const updatedPosts = posts.map(p => {
+            if (p._id !== postId) return p;
+
+            const newLiked = !p.isLiked;
+            const currentCount = Number(p.likesCount) || 0;
+
+            return {
+                ...p,
+                isLiked: newLiked,
+                likesCount: newLiked ? currentCount + 1 : Math.max(0, currentCount - 1)
+            };
+        });
+
+        setPosts(updatedPosts);
+        StorageService.setCache("community_feed", updatedPosts);
+
+        try {
+            const res = await api.post(`/posts/${postId}/like`);
+
+            setPosts(prev => prev.map(p =>
+                p._id === postId ? {
+                    ...p,
+                    likesCount: res.data.likesCount,
+                    isLiked: res.data.isLiked
+                } : p
+            ));
+        } catch (e) {
+            setPosts(originalPosts);
+            alert("Connection lost. Could not update like.");
+        }
+    };
+
     useEffect(() => {
         syncFeed();
     }, [syncFeed]);
 
     const renderPost = ({ item }: { item: any }) => (
-        <View style={styles.card}>
+        <Pressable
+            style={styles.card}
+            onPress={() => router.push(`/(stack)/Discussion/${item._id}`)}
+        >
             <View style={styles.cardHeader}>
                 <Image
                     source={{ uri: item.user?.avatar || `https://ui-avatars.com/api/?name=${item.user?.name || 'User'}&background=6C63FF&color=fff` }}
@@ -90,10 +118,10 @@ const Community = () => {
             )}
 
             <View style={styles.actionRow}>
-                <View style={styles.statItem}>
-                    <Ionicons name="heart-outline" size={20} color="#FF2D55" />
+                <Pressable onPress={() => handleToggleLike(item._id)} style={styles.statItem}>
+                    <Ionicons name={item.isLiked ? "heart" : "heart-outline"} size={20} color="#FF2D55" />
                     <Text style={styles.statText}>{item.likesCount || 0}</Text>
-                </View>
+                </Pressable>
                 <View style={styles.statItem}>
                     <Ionicons name="chatbubble-outline" size={18} color="#6C63FF" />
                     <Text style={styles.statText}>{item.commentsCount || 0}</Text>
@@ -103,7 +131,7 @@ const Community = () => {
                     <Ionicons name="share-outline" size={18} color="#555" />
                 </Pressable>
             </View>
-        </View>
+        </Pressable>
     );
 
     return (
@@ -173,7 +201,6 @@ const styles = StyleSheet.create({
     },
     listPadding: { paddingBottom: 100 },
 
-    // Offline Feedback
     offlineWarning: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -186,7 +213,6 @@ const styles = StyleSheet.create({
     },
     offlineWarningText: { color: '#888', fontSize: 11, fontWeight: '600' },
 
-    // Create Post Bar
     createTrigger: {
         flexDirection: "row",
         alignItems: "center",
@@ -204,7 +230,6 @@ const styles = StyleSheet.create({
     miniAvatar: { width: 34, height: 34, borderRadius: 17 },
     triggerPlaceholder: { flex: 1, marginLeft: 12, color: "#555", fontSize: 14, fontWeight: '500' },
 
-    // Card Design
     card: {
         backgroundColor: "#121212",
         marginHorizontal: 16,
@@ -222,7 +247,6 @@ const styles = StyleSheet.create({
 
     postContent: { color: "#E0E0E0", fontSize: 15, lineHeight: 24, letterSpacing: 0.3 },
 
-    // Highlight Section
     highlightSection: {
         flexDirection: 'row',
         backgroundColor: "#0A0A0A",
@@ -235,7 +259,6 @@ const styles = StyleSheet.create({
     quoteAccent: { width: 4, backgroundColor: '#6C63FF', borderRadius: 2, marginRight: 14 },
     highlightText: { flex: 1, color: "#AAA", fontStyle: "italic", fontSize: 14, lineHeight: 22 },
 
-    // Interactions
     actionRow: {
         flexDirection: "row",
         marginTop: 20,
