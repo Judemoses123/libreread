@@ -10,7 +10,7 @@ export const gutendex = axios.create({
 });
 
 export const api = axios.create({
-    baseURL: process.env.EXPO_PUBLIC_API_URL || "https://librereadbackend.onrender.com",
+    baseURL: process.env.EXPO_PUBLIC_API_URL || "https://libreread-api.duckdns.org",
     timeout: 10000,
     headers: { "Content-Type": "application/json" },
 });
