@@ -4,7 +4,7 @@ const initialState = {
     user: null,
     accessToken: null,
     isAuthenticated: false,
-    isGuest: false, // For users who want to skip login but save local progress
+    isGuest: false,
 };
 
 const authSlice = createSlice({

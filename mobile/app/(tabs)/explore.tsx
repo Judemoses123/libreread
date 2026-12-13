@@ -7,7 +7,6 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useSelector } from 'react-redux';
 
-// Services & Components
 import Header from '@/components/Header';
 import LoginModal from '@/components/LoginModal';
 import { gutendex, api } from '../../services/api';
@@ -26,30 +25,23 @@ const EXPLORE_CACHE_KEY = "explore_feed";
 export default function Explore() {
   const isLoggedIn = useSelector((state: any) => state.auth?.isAuthenticated);
 
-  // UI State
   const [showFilters, setShowFilters] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [isFetching, setIsFetching] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
 
-  // Data State
   const [books, setBooks] = useState<any[]>([]);
   const [savedBooks, setSavedBooks] = useState<Set<string>>(new Set());
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  /**
-   * 1. SYNC LOCAL SAVED STATE
-   * Uses getAllOfflineBooks to sync the "Hearts" from SQLite instantly.
-   */
   const syncLocalStatus = useCallback(async () => {
     try {
       const localSaved = await StorageService.getAllOfflineBooks();
       const localIds = new Set(localSaved.map(b => String(b.id)));
       setSavedBooks(localIds);
 
-      // If online, reconcile with Cloud
       if (isLoggedIn) {
         const res = await api.get("/books");
         const cloudIds = res.data.savedBooks.map((b: any) => String(b.gutenId));
@@ -60,15 +52,10 @@ export default function Explore() {
     }
   }, [isLoggedIn]);
 
-  /**
-   * 2. FETCH BOOKS FROM GUTENDEX
-   * Implements Stale-While-Revalidate using generic setCache/getCache.
-   */
   const fetchBooks = useCallback(async (pageNum: number, isInitial = false) => {
     if (isFetching) return;
     setIsFetching(true);
 
-    // Initial Load: Try to hydrate from cache first
     if (isInitial) {
       const cached = await StorageService.getCache<any[]>(EXPLORE_CACHE_KEY);
       if (cached) {
@@ -82,14 +69,12 @@ export default function Explore() {
 
       setBooks(prev => {
         const combined = pageNum === 1 ? newBooks : [...prev, ...newBooks];
-        // Cache top pages for offline browsing
         if (pageNum <= 2) StorageService.setCache(EXPLORE_CACHE_KEY, combined);
         return combined;
       });
       setIsOffline(false);
     } catch (err) {
       setIsOffline(true);
-      // Fallback to cache if network fails on first load
       if (isInitial && books.length === 0) {
         const cachedFallback = await StorageService.getCache<any[]>(EXPLORE_CACHE_KEY);
         if (cachedFallback) setBooks(cachedFallback);
@@ -104,10 +89,6 @@ export default function Explore() {
     fetchBooks(1, true);
   }, [isLoggedIn]);
 
-  /**
-   * 3. TOGGLE SAVE (Optimistic)
-   * Uses saveBookMetadata for instant persistence without the TXT download.
-   */
   const toggleSave = async (book: any) => {
     if (!isLoggedIn) {
       setLoginOpen(true);
@@ -117,7 +98,6 @@ export default function Explore() {
     const bookIdStr = String(book.id);
     const alreadySaved = savedBooks.has(bookIdStr);
 
-    // Optimistic Update
     setSavedBooks(prev => {
       const next = new Set(prev);
       alreadySaved ? next.delete(bookIdStr) : next.add(bookIdStr);
@@ -129,18 +109,13 @@ export default function Explore() {
         await StorageService.deleteOfflineBook(bookIdStr);
         await api.delete(`/books/${bookIdStr}`);
       } else {
-        // Save to SQLite instantly so it appears in Library
         await StorageService.saveBookMetadata(book);
         await api.post("/books", { gutenId: book.id });
       }
     } catch (err) {
-      console.log("Offline: Save/Delete queued for sync.");
     }
   };
 
-  /**
-   * 4. FILTERED DATA
-   */
   const filteredData = useMemo(() => {
     return books.filter(b => {
       const matchesSearch = b.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -214,14 +189,6 @@ export default function Explore() {
       <Header location="Explore" />
       <StatusBar barStyle="light-content" />
 
-      {isOffline && (
-        <View style={styles.offlineBanner}>
-          <Ionicons name="cloud-offline" size={12} color="#AAA" />
-          <Text style={styles.offlineText}>Offline Mode - Showing Cached Books</Text>
-        </View>
-      )}
-
-      {/* Search & Filter Controls */}
       <View style={styles.searchSection}>
         <View style={styles.searchBarWrapper}>
           <Ionicons name="search" size={18} color="#666" />
@@ -243,7 +210,6 @@ export default function Explore() {
         </Pressable>
       </View>
 
-      {/* Horizontal Fast Genre Picker */}
       <View style={{ height: 50 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.genreScroller}>
           {GENRES.slice(0, 12).map(g => (
@@ -275,7 +241,6 @@ export default function Explore() {
         ListFooterComponent={isFetching ? <ActivityIndicator color="#6C63FF" style={{ margin: 20 }} /> : null}
       />
 
-      {/* Genre Filter Modal */}
       <Modal visible={showFilters} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.bottomSheet}>

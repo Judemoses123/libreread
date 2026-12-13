@@ -4,7 +4,6 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { Slot } from "expo-router";
-import "react-native-reanimated";
 import { Provider } from "react-redux";
 import { View, ActivityIndicator } from "react-native";
 

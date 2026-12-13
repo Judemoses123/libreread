@@ -46,7 +46,6 @@ const LoginModal = ({ visible, onClose }) => {
     const handleAuthResponse = async (data) => {
         const { accessToken, user } = data;
 
-        // Save everything for the next offline boot
         await Promise.all([
             SecureStore.setItemAsync("accessToken", accessToken),
             SecureStore.setItemAsync("userProfile", JSON.stringify(user))
@@ -204,7 +203,7 @@ const styles = StyleSheet.create({
         justifyContent: "flex-end",
     },
     modalContent: {
-        backgroundColor: "#0F0F0F", // Deep dark background
+        backgroundColor: "#0F0F0F",
         borderTopLeftRadius: 36,
         borderTopRightRadius: 36,
         padding: 24,
@@ -243,7 +242,7 @@ const styles = StyleSheet.create({
     inputWrapper: {
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: "#161616", // Subtle input elevation
+        backgroundColor: "#161616",
         borderRadius: 18,
         paddingHorizontal: 16,
         height: 60,
@@ -319,7 +318,6 @@ const styles = StyleSheet.create({
     },
 });
 
-
 const GoogleIcon = () => (
     <View style={{ width: 20, height: 20, marginRight: 12 }}>
         <MaskedView
@@ -330,7 +328,6 @@ const GoogleIcon = () => (
                 </View>
             }
         >
-            {/* The background colors visible through the "G" */}
             <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap' }}>
                 <View style={{ width: 10, height: 10, backgroundColor: '#EA4335' }} />
                 <View style={{ width: 10, height: 10, backgroundColor: '#4285F4' }} />

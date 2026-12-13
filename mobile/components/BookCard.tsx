@@ -12,14 +12,12 @@ const statusColor = (status: string) => {
 }
 
 const BookCard = ({ book }: { book: any }) => {
-    // FIX: Use optional chaining and check multiple possible image locations
     const imageUrl = 
         book?.formats?.['image/jpeg'] || 
         book?.coverImage || 
         book?.cover || 
         'https://via.placeholder.com/150';
 
-    // Handle different ID types (MongoDB _id vs Gutendex id)
     const bookId = book?._id || book?.gutenId || book?.id;
 
     return (

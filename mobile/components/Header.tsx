@@ -16,7 +16,7 @@ import LoginModal from "./LoginModal";
 import ProfileModal from "./ProfileModal";
 
 interface HeaderProps {
-    location?: string; // Changed from 'title' to 'location' to match your usage
+    location?: string;
     showBack?: boolean;
 }
 
@@ -43,7 +43,6 @@ const Header = ({ location = "Home", showBack = false }: HeaderProps) => {
     return (
         <>
             <View style={styles.container}>
-                {/* LEFT: Back or Menu */}
                 <View style={styles.leftSection}>
                     <Pressable
                         onPress={handleLeftPress}
@@ -61,7 +60,6 @@ const Header = ({ location = "Home", showBack = false }: HeaderProps) => {
                     <Text style={styles.locationText}>{location}</Text>
                 </View>
 
-                {/* RIGHT: Profile/Login */}
                 <Pressable
                     onPress={handleProfilePress}
                     style={({ pressed }) => [
@@ -83,7 +81,6 @@ const Header = ({ location = "Home", showBack = false }: HeaderProps) => {
                 </Pressable>
             </View>
 
-            {/* MODALS */}
             <MenuModal
                 visible={menuOpen}
                 onClose={() => setMenuOpen(false)}

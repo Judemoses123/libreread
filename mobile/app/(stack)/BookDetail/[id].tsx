@@ -40,31 +40,23 @@ const BookDetail = () => {
   const [isDownloaded, setIsDownloaded] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  /**
-   * Enhanced fetch logic: Checks if the file is physically on the disk
-   * before trusting the Database entry.
-   */
   const fetchBookDetails = useCallback(async () => {
     try {
       setLoading(true);
 
-      // 1. Priority: Check Offline Storage with "Self-Healing"
-      // This helper (added to your StorageService) verifies the file exists on disk
       const localData = await StorageService.getOfflineBook(String(id));
 
       if (localData) {
-        // Only consider it downloaded if the localUri is valid and verified
         setIsDownloaded(!!localData.localUri);
-        
+
         if (localData.metadata) {
           try {
             setBook(JSON.parse(localData.metadata));
-          } catch (e) { console.error("Metadata parse error", e); }
+          } catch (e) { console.error("Bad metadata", e); }
         }
         setReadingStatus(localData.progress > 0 ? 'reading' : 'to-read');
       }
 
-      // 2. Fetch Fresh Metadata & Sync Status (Only if online)
       try {
         const [gutRes, savedRes] = await Promise.all([
           gutendex.get(`/books/${id}`),
@@ -73,13 +65,12 @@ const BookDetail = () => {
 
         if (gutRes.data) {
           setBook(gutRes.data);
-          // Sync fresh metadata to local storage if the book is tracked locally
           if (localData) {
-             const db = await StorageService.initDB();
-             await db.runAsync(
-               'UPDATE offline_books SET metadata = ? WHERE id = ?',
-               [JSON.stringify(gutRes.data), String(id)]
-             );
+            const db = await StorageService.initDB();
+            await db.runAsync(
+              'UPDATE offline_books SET metadata = ? WHERE id = ?',
+              [JSON.stringify(gutRes.data), String(id)]
+            );
           }
         }
 
@@ -88,11 +79,10 @@ const BookDetail = () => {
           setReadingStatus(savedRes.data.status);
         }
       } catch (netErr) {
-        console.log("Offline or API error. Using verified local cache.");
       }
 
     } catch (err) {
-      console.error("Critical Fetch Error:", err);
+      console.error("Failed to load book", err);
     } finally {
       setLoading(false);
     }
@@ -117,7 +107,6 @@ const BookDetail = () => {
     try {
       if (!isSaved) await saveToCloud();
 
-      // Priority to HTML for better WebView rendering, fallback to UTF-8 text
       const textUrl = book?.formats["text/html"] || book?.formats["text/plain; charset=utf-8"];
       if (!textUrl) throw new Error("No readable format available");
 
@@ -125,7 +114,7 @@ const BookDetail = () => {
       setIsDownloaded(true);
       Alert.alert("Success", "Book available offline.");
     } catch (err) {
-      console.error("Download Task Error:", err);
+      console.error("Download failed", err);
       Alert.alert("Error", "Could not complete download.");
     } finally {
       setDownloading(false);
@@ -195,11 +184,10 @@ const BookDetail = () => {
       Linking.openURL(`https://www.gutenberg.org/ebooks/${id}`);
     } else if (label === "Delete Download (Keep in Library)") {
       try {
-        // This only removes the file, keeps metadata/progress in DB
         await StorageService.deleteOfflineBook(String(id));
         setIsDownloaded(false);
         Alert.alert("Removed", "Download deleted. Book remains in library.");
-      } catch (e) { console.log(e); }
+      } catch (e) { console.error(e); }
     }
   };
 

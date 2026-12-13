@@ -9,8 +9,6 @@ import { HapticTab } from '@/components/HapticTab';
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
 
-  // On Android, we don't use absolute positioning so it pushes the content up naturally.
-  // On iOS, we use absolute for the BlurView effect.
   const isAndroid = Platform.OS === 'android';
 
   return (
@@ -24,16 +22,14 @@ export default function TabLayout() {
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
-          marginBottom: isAndroid ? 10 : 0, // Padding for Android text
+          marginBottom: isAndroid ? 10 : 0,
         },
         tabBarStyle: {
-          // KEY FIX: Only absolute on iOS. Android stays in the flex flow to avoid overlap.
           position: isAndroid ? 'relative' : 'absolute', 
           borderTopWidth: 0,
           backgroundColor: isAndroid ? '#050505' : 'transparent', 
-          elevation: 8, // Adds a slight shadow on Android
+          elevation: 8,
           
-          // Let the bar height adjust based on safe area
           height: isAndroid 
             ? 70 + (insets.bottom > 0 ? insets.bottom : 0) 
             : 64 + insets.bottom,

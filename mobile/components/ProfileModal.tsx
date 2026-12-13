@@ -62,7 +62,6 @@ const ProfileModal = ({ visible, onClose }) => {
 
 export default ProfileModal;
 
-
 const styles = StyleSheet.create({
     overlay: {
         flex: 1,

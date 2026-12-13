@@ -16,7 +16,7 @@ import { useSelector } from 'react-redux';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api, gutendex } from '@/services/api';
-import { StorageService } from '@/services/StorageService'; // New Import
+import { StorageService } from '@/services/StorageService';
 import Header from '@/components/Header';
 import BookCard from '@/components/BookCard';
 
@@ -37,14 +37,11 @@ const HomeScreen = () => {
 
   const fetchHomeData = useCallback(async () => {
     try {
-      // 1. OFFLINE FIRST: Load from SQLite immediately
       const offlineBooks = await StorageService.getAllOfflineBooks();
 
       if (offlineBooks.length > 0) {
-        // Find the most recently read book for the Hero section
         const mostRecent = offlineBooks.find(b => b.progress > 0) || offlineBooks[0];
 
-        // Parse metadata string back into object
         if (mostRecent.metadata) {
           const meta = JSON.parse(mostRecent.metadata);
           setReading({
@@ -54,17 +51,14 @@ const HomeScreen = () => {
           });
         }
 
-        // Hydrate library list from local storage
         const localLibrary = offlineBooks
           .filter(b => b.metadata)
           .map(b => JSON.parse(b.metadata));
         setLibrary(localLibrary);
 
-        // If we have local data, we can stop showing the large loading spinner
         setLoading(false);
       }
 
-      // 2. SYNC (Online Only): Update Discovery and Cloud Library
       const [libRes, discRes] = await Promise.all([
         api.get('/books').catch(() => null),
         api.get('/discovery/today').catch(() => null)
@@ -74,7 +68,6 @@ const HomeScreen = () => {
         const allSaved = libRes.data?.savedBooks || [];
         const readingItems = allSaved.filter((b: any) => b?.status === 'reading');
 
-        // If the server has a newer "Reading" book than our local DB
         if (readingItems.length > 0 && (!reading || reading.id !== readingItems[0].gutenId)) {
           const heroMeta = await gutendex.get(`/books/${readingItems[0].gutenId}`);
           setReading({ ...readingItems[0], ...heroMeta.data });
@@ -88,7 +81,6 @@ const HomeScreen = () => {
         });
       }
     } catch (err) {
-      console.log('Syncing failed - user is likely offline');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -105,7 +97,6 @@ const HomeScreen = () => {
     );
   }
 
-  // Helper to safely get images offline or online
   const getCover = (item: any) => item?.formats?.["image/jpeg"] || "https://via.placeholder.com/150";
 
   return (
@@ -123,25 +114,6 @@ const HomeScreen = () => {
             <Text style={styles.userName}>{user?.name?.split(' ')[0] || 'Reader'}</Text>
           </View>
 
-          {/* Stats Bar */}
-          <View style={styles.statsContainer}>
-            <View style={styles.statItem}>
-              <Text style={styles.statNumber}>{library.length}</Text>
-              <Text style={styles.statLabel}>Local</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Text style={styles.statNumber}>{reading ? '1' : '0'}</Text>
-              <Text style={styles.statLabel}>Active</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Ionicons name="cloud-done" size={16} color={refreshing ? "#666" : "#6C63FF"} />
-              <Text style={styles.statLabel}>{refreshing ? "Sync..." : "Synced"}</Text>
-            </View>
-          </View>
-
-          {/* Hero Section */}
           {reading && (
             <View style={styles.heroWrapper}>
               <Text style={styles.sectionTitle}>CONTINUE READING</Text>
@@ -175,7 +147,6 @@ const HomeScreen = () => {
             </View>
           )}
 
-          {/* Discovery - Only shows if online data exists */}
           {discovery.books.length > 0 && (
             <>
               <View style={styles.sectionHeader}>
@@ -193,7 +164,6 @@ const HomeScreen = () => {
             </>
           )}
 
-          {/* Offline Library / Saved Titles */}
           <View style={styles.sectionHeader}>
             <Text style={styles.heading}>Your Library</Text>
             <Pressable onPress={() => router.push("/saved")}>
@@ -229,7 +199,6 @@ const styles = StyleSheet.create({
   greeting: { color: '#666', fontSize: 16, fontWeight: '500' },
   userName: { color: '#FFF', fontSize: 32, fontWeight: '800' },
 
-  // Professional Stats Bar
   statsContainer: {
     flexDirection: 'row',
     backgroundColor: '#111',
@@ -246,7 +215,6 @@ const styles = StyleSheet.create({
   statLabel: { color: '#555', fontSize: 11, fontWeight: '600', marginTop: 2, textTransform: 'uppercase' },
   statDivider: { width: 1, height: 20, backgroundColor: '#222' },
 
-  // Elevated Hero Section
   heroWrapper: { marginTop: 35, paddingHorizontal: 20 },
   sectionTitle: { color: '#444', fontSize: 11, fontWeight: '800', letterSpacing: 1.5, marginBottom: 15 },
   heroCard: { height: 190, borderRadius: 32, overflow: 'hidden', backgroundColor: '#111' },
@@ -263,7 +231,6 @@ const styles = StyleSheet.create({
   progressFill: { height: '100%', backgroundColor: '#6C63FF' },
   progressText: { color: '#FFF', fontSize: 12, fontWeight: '700', marginLeft: 12 },
 
-  // Section Typography
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, marginTop: 40, marginBottom: 18 },
   heading: { color: '#FFF', fontSize: 22, fontWeight: '700' },
   seeAll: { color: '#6C63FF', fontSize: 14, fontWeight: '600' },

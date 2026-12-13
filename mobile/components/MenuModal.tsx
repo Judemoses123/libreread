@@ -3,9 +3,10 @@ import { Modal, Pressable, StyleSheet, Text, View, ScrollView } from "react-nati
 import { Ionicons } from "@expo/vector-icons";
 import { useSelector, useDispatch } from "react-redux";
 import { router } from "expo-router";
-
-// Assuming you have an auth slice with a logout action
-// import { logout } from "@/store/slices/authSlice"; 
+import * as SecureStore from "expo-secure-store";
+import { setAuthToken } from "@/services/api";
+import { GoogleSignin } from "@react-native-google-signin/google-signin";
+import { authLogout } from "@/store/reducers/authSlice";
 
 const MenuModal = ({ visible, onClose, onLogin, onProfile }) => {
     const { user, isAuthenticated } = useSelector((state: any) => state.auth);
@@ -16,66 +17,81 @@ const MenuModal = ({ visible, onClose, onLogin, onProfile }) => {
         router.push(path);
     };
 
-    const handleLogout = () => {
-        // dispatch(logout());
-        onClose();
-        router.replace("/");
+    const handleLogout = async () => {
+        try {
+            await Promise.all([
+                SecureStore.deleteItemAsync("accessToken"),
+                SecureStore.deleteItemAsync("userProfile"),
+            ]);
+
+            setAuthToken(null);
+
+            const isSignedIn = await GoogleSignin?.isSignedIn();
+            if (isSignedIn) {
+                await GoogleSignin.signOut();
+            }
+        } catch (err) {
+            console.warn("Signout cleanup failed", err);
+        } finally {
+            dispatch(authLogout());
+            onClose();
+        }
     };
 
     return (
         <Modal transparent animationType="slide" visible={visible} onRequestClose={onClose}>
             <Pressable style={styles.overlay} onPress={onClose}>
                 <View style={styles.sheet} onStartShouldSetResponder={() => true}>
-                    {/* Handle Bar */}
                     <View style={styles.handle} />
 
                     <ScrollView showsVerticalScrollIndicator={false}>
                         <Text style={styles.heading}>Navigation</Text>
 
                         <View style={styles.section}>
-                            <MenuItem 
-                                icon="home-outline" 
-                                label="Home" 
-                                onPress={() => navigateTo("/")} 
+                            <MenuItem
+                                icon="home-outline"
+                                label="Home"
+                                onPress={() => navigateTo("/")}
                             />
-                            <MenuItem 
-                                icon="book-outline" 
-                                label="My Library" 
-                                onPress={() => navigateTo("/saved")} 
+                            <MenuItem
+                                icon="book-outline"
+                                label="My Library"
+                                onPress={() => navigateTo("/saved")}
                             />
-                            <MenuItem 
-                                icon="compass-outline" 
-                                label="Discover" 
-                                onPress={() => navigateTo("/explore")} 
+                            <MenuItem
+                                icon="compass-outline"
+                                label="Explore"
+                                onPress={() => navigateTo("/explore")}
                             />
+                            <MenuItem icon="people" label="Community" onPress={() => navigateTo("/community")} />
                         </View>
 
                         <Text style={styles.heading}>Account</Text>
                         <View style={styles.section}>
                             {isAuthenticated ? (
                                 <>
-                                    <MenuItem 
-                                        icon="person-outline" 
-                                        label="Profile Settings" 
-                                        onPress={onProfile} 
+                                    <MenuItem
+                                        icon="person-outline"
+                                        label="Profile Settings"
+                                        onPress={onProfile}
                                     />
-                                    <MenuItem 
-                                        icon="stats-chart-outline" 
-                                        label="Reading Insights" 
-                                        onPress={() => navigateTo("/stats")} 
+                                    <MenuItem
+                                        icon="stats-chart-outline"
+                                        label="Reading Insights"
+                                        onPress={() => navigateTo("/stats")}
                                     />
-                                    <MenuItem 
-                                        icon="log-out-outline" 
-                                        label="Sign Out" 
+                                    <MenuItem
+                                        icon="log-out-outline"
+                                        label="Sign Out"
                                         onPress={handleLogout}
                                         danger
                                     />
                                 </>
                             ) : (
-                                <MenuItem 
-                                    icon="log-in-outline" 
-                                    label="Login / Register" 
-                                    onPress={onLogin} 
+                                <MenuItem
+                                    icon="log-in-outline"
+                                    label="Login / Register"
+                                    onPress={onLogin}
                                     highlight
                                 />
                             )}
@@ -83,8 +99,8 @@ const MenuModal = ({ visible, onClose, onLogin, onProfile }) => {
 
                         <Text style={styles.heading}>Support</Text>
                         <View style={styles.section}>
-                            <MenuItem icon="help-circle-outline" label="Help Center" onPress={() => {}} />
-                            <MenuItem icon="information-circle-outline" label="About Gutenberg" onPress={() => {}} />
+                            <MenuItem icon="help-circle-outline" label="Help Center" onPress={() => { navigateTo("(stack)/HelpCenter") }} />
+                            <MenuItem icon="information-circle-outline" label="About Gutenberg" onPress={() => { navigateTo("(stack)/Gutenberg") }} />
                         </View>
                     </ScrollView>
                 </View>
@@ -93,17 +109,16 @@ const MenuModal = ({ visible, onClose, onLogin, onProfile }) => {
     );
 };
 
-// Internal Helper Component
 const MenuItem = ({ icon, label, onPress, danger = false, highlight = false }) => (
-    <Pressable 
-        style={({ pressed }) => [styles.item, pressed && styles.itemPressed]} 
+    <Pressable
+        style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
         onPress={onPress}
     >
         <View style={[styles.iconBox, highlight && styles.highlightBox]}>
-            <Ionicons 
-                name={icon} 
-                size={20} 
-                color={danger ? "#FF453A" : highlight ? "#6C63FF" : "#AAA"} 
+            <Ionicons
+                name={icon}
+                size={20}
+                color={danger ? "#FF453A" : highlight ? "#6C63FF" : "#AAA"}
             />
         </View>
         <Text style={[styles.itemText, danger && { color: "#FF453A" }]}>{label}</Text>

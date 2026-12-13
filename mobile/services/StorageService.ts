@@ -7,20 +7,12 @@ const DB_NAME = 'libreread.db';
 let _db: SQLite.SQLiteDatabase | null = null;
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-/**
- * Utility to ensure the path is usable for FileSystem.readAsStringAsync.
- * Android native modules often choke on 'file://' prefixes when 
- * resolving internal data paths.
- */
 const sanitizeForNative = (path: string) => {
   if (!path) return "";
   return path.replace(/^file:\/\//, '');
 };
 
 export const StorageService = {
-  /**
-   * Initializes DB and handles migrations.
-   */
   initDB: async (): Promise<SQLite.SQLiteDatabase> => {
     if (_db) return _db;
     if (_dbPromise) return _dbPromise;
@@ -29,7 +21,6 @@ export const StorageService = {
       try {
         const instance = await SQLite.openDatabaseAsync(DB_NAME);
 
-        // Core Table Setup
         await instance.execAsync(`
           PRAGMA journal_mode = WAL;
           CREATE TABLE IF NOT EXISTS offline_books (
@@ -48,7 +39,6 @@ export const StorageService = {
           );
         `);
 
-        // Handle Migrations
         await instance.withTransactionAsync(async () => {
           const tableInfo = await instance.getAllAsync<{ name: string }>(`PRAGMA table_info(offline_books);`);
           const columns = tableInfo.map((c) => c.name);
@@ -61,58 +51,44 @@ export const StorageService = {
         return instance;
       } catch (error) {
         _dbPromise = null;
-        console.error("StorageService: Init Error", error);
+        console.error("DB init failed", error);
         throw error;
       }
     })();
     return _dbPromise;
   },
 
-  /**
-   * Resolves a relative filename to a full document directory path.
-   */
   resolvePath: (filename: string) => `${BOOK_DIR}${filename}`,
 
-  /**
-   * Fetches a book and verifies it physically exists on the disk.
-   * Crucial for fixing java.io.FileNotFoundException.
-   */
   getOfflineBook: async (id: string): Promise<any | null> => {
     try {
       const db = await StorageService.initDB();
       const row = await db.getFirstAsync<any>('SELECT * FROM offline_books WHERE id = ?', [String(id)]);
 
       if (row?.localUri) {
-        // Extract just the filename (e.g. '37106.html') to avoid stale directory hashes
         const filename = row.localUri.split('/').pop();
         const fullPath = StorageService.resolvePath(filename!);
 
-        // Verify the file is actually there
         const fileCheck = await FileSystem.getInfoAsync(fullPath);
 
         if (fileCheck.exists) {
-          // Return both the URI and a sanitized version for reading
           return {
             ...row,
             localUri: fullPath,
             nativePath: sanitizeForNative(fullPath)
           };
         } else {
-          // Self-heal: If DB says it's offline but file is gone, reset DB state
           await db.runAsync('UPDATE offline_books SET localUri = NULL WHERE id = ?', [String(id)]);
           return { ...row, localUri: null };
         }
       }
       return row;
     } catch (e) {
-      console.error("StorageService: GetBook Error", e);
+      console.error("getBook failed", e);
       return null;
     }
   },
 
-  /**
-   * Downloads book and stores only the filename to ensure path portability.
-   */
   downloadBook: async (book: any, contentUrl: string): Promise<string> => {
     await StorageService.ensureDir();
     const db = await StorageService.initDB();
@@ -125,7 +101,6 @@ export const StorageService = {
 
       if (status !== 200) throw new Error(`Download failed: ${status}`);
 
-      // Confirm storage
       const check = await FileSystem.getInfoAsync(uri);
       if (!check.exists) throw new Error("File vanished after download.");
 
@@ -135,14 +110,13 @@ export const StorageService = {
           String(book.id),
           String(book.title),
           book.authors?.[0]?.name || "Unknown Author",
-          filename, // Store filename only
+          filename,
           JSON.stringify(book),
           new Date().toISOString()
         ]
       );
       return uri;
     } catch (error) {
-      // Cleanup partially downloaded file
       const check = await FileSystem.getInfoAsync(targetUri);
       if (check.exists) await FileSystem.deleteAsync(targetUri);
       throw error;
@@ -152,11 +126,11 @@ export const StorageService = {
   getAllOfflineBooks: async (): Promise<any[]> => {
     try {
       const db = await StorageService.initDB();
-      const rows = await db.getAllAsync<any>('SELECT * FROM offline_books WHERE localUri IS NOT NULL ORDER BY downloadedAt DESC');
+      const rows = await db.getAllAsync<any>('SELECT * FROM offline_books ORDER BY downloadedAt DESC');
 
       return rows.map(row => ({
         ...row,
-        localUri: StorageService.resolvePath(row.localUri.split('/').pop()!)
+        localUri: row.localUri ? StorageService.resolvePath(row.localUri.split('/').pop()!) : null
       }));
     } catch (e) {
       return [];
@@ -176,6 +150,26 @@ export const StorageService = {
       return true;
     } catch (e) {
       return false;
+    }
+  },
+
+  saveBookMetadata: async (book: any) => {
+    try {
+      const db = await StorageService.initDB();
+      await db.runAsync(
+        `INSERT OR REPLACE INTO offline_books (id, title, author, metadata, progress) VALUES (?, ?, ?, ?, ?)`,
+        [
+          String(book.id),
+          String(book.title),
+          book.authors?.[0]?.name || "Unknown Author",
+          JSON.stringify(book),
+          0
+        ]
+      );
+      return true;
+    } catch (error) {
+      console.error("saveBookMetadata failed", error);
+      throw error;
     }
   },
 

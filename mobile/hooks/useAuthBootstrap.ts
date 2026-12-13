@@ -20,31 +20,25 @@ export const useAuthBootstrap = () => {
                     return;
                 }
 
-                // Set token immediately for any background syncs that might start
                 setAuthToken(token);
 
-                // If we have a cached user, dispatch success immediately so the UI renders
                 if (cachedUser) {
                     dispatch(authSuccess({ accessToken: token, user: JSON.parse(cachedUser) }));
                 }
 
-                // Attempt to refresh profile from server in the background
                 try {
                     const res = await api.get("/auth/me");
                     const freshUser = res.data.user;
 
-                    // Update cache with fresh data
                     await SecureStore.setItemAsync("userProfile", JSON.stringify(freshUser));
                     dispatch(authSuccess({ accessToken: token, user: freshUser }));
                 } catch (netErr) {
-                    console.log("[Auth] Background profile refresh failed (offline), using cache.");
-                    // Only logout if the server explicitly says the token is invalid (401/403)
                     if (netErr.response?.status === 401 || netErr.response?.status === 403) {
                         dispatch(authLogout());
                     }
                 }
             } catch (err) {
-                console.error("[AuthBootstrap] Critical Error:", err);
+                console.error("Auth bootstrap failed", err);
             } finally {
                 setReady(true);
             }
