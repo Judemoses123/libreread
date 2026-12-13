@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
     StyleSheet,
     Platform,
@@ -23,11 +23,8 @@ import { router } from "expo-router";
 const { width } = Dimensions.get("window");
 const COLUMN_WIDTH = (width - 48) / 2;
 
-/* -------------------- Book Card Component -------------------- */
-
 const BookCard = ({ book, onRemove }: { book: any; onRemove: (id: number) => void }) => {
     const { metadata, progressData, isDownloaded } = book;
-
     const title = metadata?.title || "Unknown Title";
     const coverUri = metadata?.formats?.["image/jpeg"];
     const tag = metadata?.subjects?.[0]?.split("--")[0]?.split(",")[0] || "Classic";
@@ -42,38 +39,28 @@ const BookCard = ({ book, onRemove }: { book: any; onRemove: (id: number) => voi
                 {coverUri ? (
                     <Image source={{ uri: coverUri }} style={styles.coverImage} />
                 ) : (
-                    <View style={[styles.coverImage, { justifyContent: 'center', alignItems: 'center' }]}>
+                    <View style={[styles.coverImage, styles.placeholderCover]}>
                         <Ionicons name="book-outline" size={40} color="#333" />
                     </View>
                 )}
-
                 <View style={styles.tagBadge}>
                     <Text style={styles.tagText} numberOfLines={1}>{tag}</Text>
                 </View>
-
                 {isDownloaded && (
                     <View style={styles.offlineBadge}>
                         <Ionicons name="cloud-offline" size={10} color="#34C759" />
                     </View>
                 )}
-
-                <Pressable
-                    onPress={() => onRemove(metadata.id)}
-                    style={styles.heartBadge}
-                >
+                <Pressable onPress={() => onRemove(metadata.id)} style={styles.heartBadge}>
                     <Ionicons name="heart" size={16} color="#FF2D55" />
                 </Pressable>
             </View>
 
             <View style={styles.cardContent}>
                 <Text style={styles.listTitle} numberOfLines={1}>{title}</Text>
-
                 <Text style={styles.chapterText} numberOfLines={1}>
-                    {progress > 0
-                        ? (progressData.last_chapter || progressData.lastChapter || "In Progress")
-                        : "Not started"}
+                    {progress > 0 ? (progressData.last_chapter || "In Progress") : "Not started"}
                 </Text>
-
                 <View style={styles.progressContainer}>
                     <View style={styles.progressBarBackground}>
                         <View style={[styles.progressBarFill, { width: `${progress}%` }]} />
@@ -85,97 +72,78 @@ const BookCard = ({ book, onRemove }: { book: any; onRemove: (id: number) => voi
     );
 };
 
-/* -------------------- Main Screen -------------------- */
-
 const Saved = () => {
     const isLoggedIn = useSelector((state: any) => state.auth.isAuthenticated);
     const [loginOpen, setLoginOpen] = useState(false);
     const [books, setBooks] = useState<any[]>([]);
-    const [stats, setStats] = useState({ activeBooks: 0, totalSaved: 0 });
     const [loading, setLoading] = useState(true);
     const [isSyncing, setIsSyncing] = useState(false);
 
+    const metrics = useMemo(() => {
+        return {
+            totalSaved: books.length,
+            activeBooks: books.filter(b => (b.progressData?.progress || 0) > 0).length
+        };
+    }, [books]);
+
     const fetchSavedData = useCallback(async () => {
         try {
-            // 1. DATABASE FIRST: Load what we have locally immediately
             const localBooks = await StorageService.getAllOfflineBooks();
             const localIds = new Set(localBooks.map(b => String(b.id)));
+            
+            const initialList = localBooks.map(lb => ({
+                metadata: lb.metadata ? JSON.parse(lb.metadata) : { id: lb.id, title: lb.title },
+                progressData: { progress: lb.progress || 0, last_chapter: lb.last_chapter },
+                isDownloaded: !!lb.localUri
+            }));
 
-            let cloudBooks = [];
-            let currentStats = {
-                activeBooks: localBooks.filter(b => (b.progress || 0) > 0).length,
-                totalSaved: localBooks.length
-            };
+            setBooks(initialList);
 
-            // Initial render with local data to keep it snappy
-            setStats(currentStats);
-
-            // 2. CLOUD SYNC: Only if logged in
             if (isLoggedIn) {
                 setIsSyncing(true);
                 try {
-                    const [savedRes, statsRes] = await Promise.all([
-                        api.get("/books"),
-                        api.get("/books/stats")
-                    ]);
-                    cloudBooks = savedRes.data.savedBooks || [];
-                    currentStats = statsRes.data;
-                } catch (apiErr) {
-                    console.log("Cloud sync failed - using local data.");
+                    const savedRes = await api.get("/books");
+                    const cloudBooks = savedRes.data.savedBooks || [];
+                    const allIds = Array.from(new Set([...cloudBooks.map((b: any) => String(b.gutenId)), ...localIds]));
+
+                    const finalMerge = await Promise.all(allIds.map(async (id) => {
+                        const cloudEntry = cloudBooks.find((cb: any) => String(cb.gutenId) === id);
+                        const localEntry = localBooks.find(lb => String(lb.id) === id);
+
+                        const cloudProgress = cloudEntry?.progress || 0;
+                        const localProgress = localEntry?.progress || 0;
+                        const progressData = cloudEntry && cloudProgress >= localProgress ? {
+                            progress: cloudProgress,
+                            last_chapter: cloudEntry.lastChapter
+                        } : {
+                            progress: localProgress,
+                            last_chapter: localEntry?.last_chapter
+                        };
+
+                        let metadata = localEntry?.metadata ? JSON.parse(localEntry.metadata) : null;
+                        
+                        if (!metadata) {
+                            try {
+                                const res = await gutendex.get(`/books/${id}`);
+                                metadata = res.data;
+                            } catch {
+                                metadata = { id: parseInt(id), title: localEntry?.title || "Unknown Book" };
+                            }
+                        }
+
+                        return {
+                            metadata,
+                            progressData,
+                            isDownloaded: !!localEntry?.localUri
+                        };
+                    }));
+
+                    setBooks(finalMerge);
+                } catch (err) {
                 } finally {
                     setIsSyncing(false);
                 }
             }
-
-            // 3. MERGE LOGIC
-            const allGutenIds = Array.from(new Set([
-                ...cloudBooks.map(b => String(b.gutenId)),
-                ...localIds
-            ]));
-
-            const mergedResults = await Promise.all(allGutenIds.map(async (id) => {
-                const localEntry = localBooks.find(lb => String(lb.id) === id);
-                const cloudEntry = cloudBooks.find(cb => String(cb.gutenId) === id);
-
-                let metadata = null;
-
-                // Priority 1: Use metadata cached in SQLite
-                if (localEntry?.metadata) {
-                    try { metadata = JSON.parse(localEntry.metadata); } catch (e) { metadata = null; }
-                }
-
-                // Priority 2: Fetch from Gutendex if metadata is missing (only if online)
-                if (!metadata) {
-                    try {
-                        const res = await gutendex.get(`/books/${id}`);
-                        metadata = res.data;
-                    } catch (e) {
-                        metadata = {
-                            id: parseInt(id),
-                            title: localEntry?.title || "Offline Book",
-                            formats: {}
-                        };
-                    }
-                }
-
-                return {
-                    metadata,
-                    progressData: cloudEntry || localEntry || { progress: 0 },
-                    isDownloaded: localIds.has(id)
-                };
-            }));
-
-            setStats(currentStats);
-            setBooks(mergedResults);
-
-            // 4. CONDITIONAL AUTH WALL
-            // Only force login if they have NO local books and are NOT logged in
-            if (!isLoggedIn && mergedResults.length === 0) {
-                setLoginOpen(true);
-            } else {
-                setLoginOpen(false);
-            }
-
         } catch (err) {
             console.error("Library load failed:", err);
         } finally {
@@ -188,22 +156,15 @@ const Saved = () => {
     }, [fetchSavedData]);
 
     const removeFromSaved = async (gutenId: number) => {
-        const previousBooks = [...books];
-        const previousStats = { ...stats };
-
-        // Optimistic UI Update
+        const bookIdStr = String(gutenId);
         setBooks(prev => prev.filter(b => b.metadata.id !== gutenId));
-        setStats(prev => ({ ...prev, totalSaved: Math.max(0, prev.totalSaved - 1) }));
 
         try {
-            if (isLoggedIn) {
-                await api.delete(`/books/${gutenId}`);
-            }
-            await StorageService.deleteOfflineBook(String(gutenId));
+            if (isLoggedIn) await api.delete(`/books/${bookIdStr}`);
+            await StorageService.deleteOfflineBook(bookIdStr);
         } catch (err) {
-            Alert.alert("Error", "Could not remove book. Check your connection.");
-            setBooks(previousBooks);
-            setStats(previousStats);
+            Alert.alert("Error", "Could not remove book properly.");
+            fetchSavedData();
         }
     };
 
@@ -211,12 +172,12 @@ const Saved = () => {
         <View>
             <View style={styles.statsBar}>
                 <View style={styles.statItem}>
-                    <Text style={styles.statValue}>{stats.totalSaved}</Text>
+                    <Text style={styles.statValue}>{metrics.totalSaved}</Text>
                     <Text style={styles.statLabel}>Total</Text>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statItem}>
-                    <Text style={styles.statValue}>{stats.activeBooks}</Text>
+                    <Text style={styles.statValue}>{metrics.activeBooks}</Text>
                     <Text style={styles.statLabel}>Active</Text>
                 </View>
             </View>
@@ -235,7 +196,7 @@ const Saved = () => {
                 <MaterialCommunityIcons name="bookshelf" size={40} color="#333" />
             </View>
             <Text style={styles.emptyTitle}>Empty Bookshelf</Text>
-            <Text style={styles.emptySubtitle}>Your collection is waiting. Start exploring to fill it up!</Text>
+            <Text style={styles.emptySubtitle}>Start exploring to fill your collection!</Text>
             <Pressable style={styles.exploreBtn} onPress={() => router.push("/(tabs)/explore")}>
                 <Text style={styles.exploreBtnText}>Find My First Book</Text>
             </Pressable>
@@ -248,32 +209,22 @@ const Saved = () => {
             <StatusBar barStyle="light-content" />
 
             {loading ? (
-                <View style={styles.center}>
-                    <ActivityIndicator size="large" color="#6C63FF" />
-                </View>
+                <View style={styles.center}><ActivityIndicator size="large" color="#6C63FF" /></View>
             ) : (
-                <>
-                    <FlatList
-                        data={books}
-                        numColumns={2}
-                        keyExtractor={(item) => item.metadata.id.toString()}
-                        ListHeaderComponent={books.length > 0 ? renderHeader : null}
-                        contentContainerStyle={styles.listContainer}
-                        columnWrapperStyle={styles.columnWrapper}
-                        ListEmptyComponent={renderEmpty}
-                        onRefresh={fetchSavedData}
-                        refreshing={isSyncing}
-                        renderItem={({ item }) => (
-                            <BookCard book={item} onRemove={removeFromSaved} />
-                        )}
-                    />
-
-                    <LoginModal
-                        visible={loginOpen}
-                        onClose={() => setLoginOpen(false)}
-                    />
-                </>
+                <FlatList
+                    data={books}
+                    numColumns={2}
+                    keyExtractor={(item) => item.metadata.id.toString()}
+                    ListHeaderComponent={books.length > 0 ? renderHeader : null}
+                    contentContainerStyle={styles.listContainer}
+                    columnWrapperStyle={styles.columnWrapper}
+                    ListEmptyComponent={renderEmpty}
+                    onRefresh={fetchSavedData}
+                    refreshing={isSyncing}
+                    renderItem={({ item }) => <BookCard book={item} onRemove={removeFromSaved} />}
+                />
             )}
+            <LoginModal visible={loginOpen} onClose={() => setLoginOpen(false)} />
         </View>
     );
 };
@@ -292,13 +243,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#1A1A1A'
     },
-    offlineNotice: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        marginBottom: 24
-    },
+    offlineNotice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 24 },
     offlineNoticeText: { color: '#666', fontSize: 11, fontWeight: '600' },
     statItem: { flex: 1, alignItems: 'center' },
     statValue: { color: '#FFF', fontSize: 22, fontWeight: '800' },
@@ -308,6 +253,7 @@ const styles = StyleSheet.create({
     cardPressed: { opacity: 0.9, transform: [{ scale: 0.98 }] },
     imageContainer: { width: "100%", aspectRatio: 0.7, backgroundColor: "#1A1A1A" },
     coverImage: { width: "100%", height: "100%" },
+    placeholderCover: { justifyContent: 'center', alignItems: 'center' },
     tagBadge: { position: 'absolute', bottom: 8, left: 8, backgroundColor: 'rgba(0,0,0,0.7)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
     tagText: { color: '#6C63FF', fontSize: 9, fontWeight: '800' },
     offlineBadge: { position: 'absolute', bottom: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.7)', padding: 4, borderRadius: 6 },
