@@ -7,6 +7,7 @@ const postRoutes = require("./routes/postRoutes")
 const discoveryRoutes = require("./routes/discoveryRoutes")
 const supportRoutes = require("./routes/supportRoutes")
 const connectDB = require("./utils/db")
+const { warmDiscovery } = require("./controllers/discoveryController")
 
 const PORT = process.env.PORT || 8080;
 
@@ -40,3 +41,6 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+
+warmDiscovery();
+setInterval(warmDiscovery, 30 * 60 * 1000);
